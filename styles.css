@@ -1,4 +1,4 @@
-/* V0.3.0 — arena-first interface */
+/* V0.3.1 — arena-first interface */
 :root{color-scheme:dark;--bg:#131923;--panel:#202a38;--line:#344253;--text:#e6edf5;--muted:#a0b0c4;--gold:#d8bd86;--green:#81c7aa;--red:#f19b9b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Noto Sans TC","Microsoft JhengHei",sans-serif}
 .shell{max-width:1120px;margin:0 auto;padding:18px 24px}.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.eyebrow{font-size:11px;letter-spacing:.12em;color:var(--muted)}h1{font-size:26px;font-weight:650;letter-spacing:.05em;margin:1px 0}h2{font-size:13px;font-weight:650;color:#d1dcea;margin:0 0 10px}.version,.tag{font-size:11px;border:1px solid #46596b;border-radius:5px;padding:3px 8px;color:var(--muted)}

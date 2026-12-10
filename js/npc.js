@@ -1,6 +1,78 @@
-// Superchain-I V0.3.0 · npc.js
+// Superchain-I V0.3.1 · npc.js
 function frame(s,u,v){let p=C[q.route[s]],dx=320-p[0],dy=320-p[1],l=Math.hypot(dx,dy),f=[dx/l,dy/l],left=[f[1],-f[0]];return [clamp(p[0]+u*left[0]+v*f[0]),clamp(p[1]+u*left[1]+v*f[1])]}
-function ring(i,s,inside,pair=false){let k=pair?i%4*2:i,a=k*Math.PI/4+Math.PI/8,r=inside?40:96;return frame(s,Math.cos(a)*r,Math.sin(a)*r)}
+// Choose safe destinations from legal regions rather than a fixed ring.
+// The chosen points are NPC movement goals only, never the player success criterion.
+function polarPoint(center,a,r){return [center[0]+Math.cos(a)*r,center[1]+Math.sin(a)*r]}
+function rayLimit(center,a){
+ const dx=Math.cos(a),dy=Math.sin(a),lo=CFG.edge,hi=CFG.size-CFG.edge;
+ return Math.min(dx>1e-9?(hi-center[0])/dx:dx< -1e-9?(lo-center[0])/dx:Infinity,
+                 dy>1e-9?(hi-center[1])/dy:dy< -1e-9?(lo-center[1])/dy:Infinity);
+}
+function legalRadius(center,a,inside,rand,maxOutside){
+ const limit=rayLimit(center,a);
+ const low=inside?24:RAD.steel+9, high=inside?Math.min(RAD.donut-6,limit):Math.min(maxOutside,limit-2);
+ return high>=low?low+(high-low)*rand:null;
+}
+function makeFirstPlan(){
+ const center=C[q.route[0]],n=q.pair?4:8;
+ // Random global orientation; target rays stay separated even with small jitter.
+ const rotation=Math.random()*Math.PI*2;
+ const dirs=Array.from({length:n},(_,i)=>rotation+i*Math.PI*2/n+(Math.random()-.5)*(q.pair?.20:.065));
+ return roles.map((_,i)=>{
+   const group=q.pair?i%4:i, bait=!q.pair||(q.pairDps?i>=4:i<4);
+   const a=dirs[group]+(bait?0:(Math.random()-.5)*.23);
+   const r=legalRadius(center,a,q.inside,Math.random(),215);
+   return polarPoint(center,a,r===null?(q.inside?RAD.donut-6:RAD.steel+9):r);
+ });
+}
+function makeThirdPlan(inside){
+ const center=C[q.route[2]];
+ return roles.map((_,i)=>{
+   const a=Math.random()*Math.PI*2;
+   const r=legalRadius(center,a,inside,Math.random(),155);
+   return polarPoint(center,a,r===null?(inside?40:RAD.steel+9):r);
+ });
+}
+function initRegionPlans(){
+ q.firstPlan=makeFirstPlan();
+ q.thirdPlans=[makeThirdPlan(q.first),makeThirdPlan(!q.first)];
+ q.secondOffsets=roles.map(()=>[(Math.random()-.5)*30,(Math.random()-.5)*30]);
+}
+function regionSafe(pos,stage,inside){
+ const d=dist(pos,C[q.route[stage]]);
+ return inside?d<=RAD.donut:d>=RAD.steel;
+}
+let firstLivePlan=null,firstPlanAnchor=null;
+function resetFirstLivePlan(){firstLivePlan=null;firstPlanAnchor=null}
+function firstTarget(i){return (firstLivePlan||q.firstPlan)[i]}
+function adaptFirstPlan(){
+ if(auto()||t>=T.first||t<.25)return;
+ const center=C[q.route[0]],m=me(),pos=P[m].p,r=dist(pos,center);
+ if(r<16||!regionSafe(pos,0,q.inside))return;
+ const angle=p=>Math.atan2(p[1]-center[1],p[0]-center[0]);
+ const delta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+ const a=angle(pos);
+ if(firstPlanAnchor!==null&&Math.abs(delta(a,firstPlanAnchor))<.045)return;
+ const ids=roles.map((_,j)=>j).filter(j=>!q.pair||Math.floor(j/4)===Math.floor(m/4));
+ const nearest=ids.reduce((best,j)=>Math.abs(delta(a,angle(q.firstPlan[j])))<Math.abs(delta(a,angle(q.firstPlan[best])))?j:best,ids[0]);
+ const perm=roles.map((_,j)=>j);
+ // Only swap the player's role-group ray. Other players retain their distinct targets.
+ [perm[m],perm[nearest]]=[perm[nearest],perm[m]];
+ const shift=delta(a,angle(q.firstPlan[nearest]));
+ const next=perm.map((j,i)=>{
+   if(i===m)return pos.slice();
+   const old=q.firstPlan[j],dir=angle(old)+shift;
+   const radius=legalRadius(center,dir,q.inside,.5,215);
+   if(radius===null)return old.slice();
+   const min=q.inside?24:RAD.steel+9;
+   const max=q.inside?Math.min(RAD.donut-6,rayLimit(center,dir)):Math.min(215,rayLimit(center,dir)-2);
+   return polarPoint(center,dir,Math.max(min,Math.min(max,dist(old,center))));
+ });
+ // Do not pull the entire party into a new unreachable configuration just before impact.
+ const budget=Math.max(0,(T.first-t-.05)*MOVE.npc);
+ if(next.some((p,i)=>i!==m&&dist(P[i].p,p)>budget+1))return;
+ firstLivePlan=next;firstPlanAnchor=a;
+}
 function white(b){return ['白分攤','黑偏轉','黑塔'].includes(b)}
 function beam(i){let b=P[i].b,group=P.map((p,j)=>white(p.b)===white(b)?j:-1).filter(j=>j>=0),k=group.indexOf(i);return frame(1,white(b)?24:-24,(k-1.5)*7)}
 function initTowerPlan(){
@@ -126,4 +198,4 @@ function finalPos(i){
  if(P[i].b.includes('偏轉'))return t>=T.fire?P[i].p:(firePlan.get(i)||P[i].p);
  return nonFirePos(i)
 }
-function target(i){if(t<T.first)return ring(i,0,q.inside,q.pair);if(t<T.beam)return beam(i);if(t<T.thirdA)return ring(i,2,q.first);if(t<T.thirdB)return ring(i,2,!q.first);return finalPos(i)}
+function target(i){if(t<T.first)return firstTarget(i);if(t<T.beam){let p=beam(i);if(t>=T.second)return p;let off=q.secondOffsets[i];return [clamp(p[0]+off[0]),clamp(p[1]+off[1])]}if(t<T.thirdA)return q.thirdPlans[0][i];if(t<T.thirdB)return q.thirdPlans[1][i];return finalPos(i)}

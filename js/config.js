@@ -1,4 +1,4 @@
-// Superchain-I V0.3.0 · config.js
+// Superchain-I V0.3.1 · config.js
 'use strict';
 // V0.2.16 baseline: all simulation units are logical canvas pixels / seconds.
 const CFG = Object.freeze({
