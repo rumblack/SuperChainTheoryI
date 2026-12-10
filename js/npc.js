@@ -1,4 +1,4 @@
-// Superchain-I V0.3.1 · npc.js
+// Superchain-I V0.3.2 · npc.js
 function frame(s,u,v){let p=C[q.route[s]],dx=320-p[0],dy=320-p[1],l=Math.hypot(dx,dy),f=[dx/l,dy/l],left=[f[1],-f[0]];return [clamp(p[0]+u*left[0]+v*f[0]),clamp(p[1]+u*left[1]+v*f[1])]}
 // Choose safe destinations from legal regions rather than a fixed ring.
 // The chosen points are NPC movement goals only, never the player success criterion.
@@ -76,11 +76,30 @@ function adaptFirstPlan(){
 function white(b){return ['白分攤','黑偏轉','黑塔'].includes(b)}
 function beam(i){let b=P[i].b,group=P.map((p,j)=>white(p.b)===white(b)?j:-1).filter(j=>j>=0),k=group.indexOf(i);return frame(1,white(b)?24:-24,(k-1.5)*7)}
 function initTowerPlan(){
- let plan;
- for(let n=0;n<100;n++){
-   plan={白:frame(2,30+Math.random()*36,-55+Math.random()*45),黑:frame(2,-30-Math.random()*36,-55+Math.random()*45)};
-   if(dist(plan.白,plan.黑)>=TR*2+12)break;
+ const center=C[q.route[2]], minGap=TR*2+12;
+ function sample(){
+   const a=Math.random()*Math.PI*2;
+   const r=Math.sqrt(32*32+Math.random()*(105*105-32*32));
+   return polarPoint(center,a,r);
  }
+ let plan=null;
+ for(let n=0;n<250;n++){
+   const w=sample(),b=sample();
+   if([w,b].some(p=>p.some(v=>v<CFG.edge||v>CFG.size-CFG.edge)))continue;
+   if(dist(w,b)<minGap)continue;
+   const wi=q.b.indexOf('白塔'),bi=q.b.indexOf('黑塔');
+   if(dist(w,q.thirdPlans[1][wi])>145||dist(b,q.thirdPlans[1][bi])>145)continue;
+   plan={白:w,黑:b};break;
+ }
+ if(!plan){
+   const pool=[];
+   for(let r=32;r<=105;r+=8)for(let j=0;j<48;j++)pool.push(polarPoint(center,j*Math.PI/24,r));
+   const wi=q.b.indexOf('白塔'),bi=q.b.indexOf('黑塔');
+   const ws=pool.filter(p=>dist(p,q.thirdPlans[1][wi])<=145);
+   const bs=pool.filter(p=>dist(p,q.thirdPlans[1][bi])<=145);
+   for(const w of ws){const b=bs.find(p=>dist(w,p)>=minGap);if(b){plan={白:w,黑:b};break}}
+ }
+ if(!plan){const a=Math.random()*Math.PI*2;plan={白:polarPoint(center,a,48),黑:polarPoint(center,a+Math.PI,48)}}
  q.towerPlan=plan;
  q.soakOffsets={};
  for(let col of ['白','黑']){
@@ -120,7 +139,7 @@ let firePlan=new Map(),firePlanAt=-Infinity;
 function dropperExit(i){
  let nominal=frame(2,P[i].b[0]==='白'?25:-25,35);
  if(towers.every(z=>dist(nominal,z.p)>TR+20))return nominal;
- let origin=P[i].p,best=nominal,bestCost=Infinity;
+ let origin=towers.find(z=>z.color===P[i].b[0])?.p||P[i].p,best=nominal,bestCost=Infinity;
  for(let r of [48,64,80,100])for(let j=0;j<24;j++){
    let a=j*Math.PI/12,p=[clamp(origin[0]+Math.cos(a)*r),clamp(origin[1]+Math.sin(a)*r)];
    if(towers.some(z=>dist(p,z.p)<=TR+20))continue;

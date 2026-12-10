@@ -1,4 +1,4 @@
-// Superchain-I V0.3.1 · mechanics.js
+// Superchain-I V0.3.2 · mechanics.js
 function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function generate(){let a=Math.random()*4|0,d=Math.random()<.5?1:3;let x=shuffle(['白偏轉','白偏轉','黑偏轉','黑偏轉']),y=shuffle(['白塔','黑塔','白分攤','黑分攤']);return {route:[a,(a+d)%4,(a+2)%4],inside:Math.random()<.5,pair:Math.random()<.5,pairDps:Math.random()<.5,first:Math.random()<.5,b:Math.random()<.5?x.concat(y):y.concat(x)}}
 function record(n,v){if(v===true)ok++;if(v===false)bad++;logs.push({n,v,t})}
