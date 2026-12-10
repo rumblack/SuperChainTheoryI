@@ -1,32 +1,28 @@
-# 超鏈理論Ⅰ V0.2.16
+# 超鏈理論Ⅰ V0.3.0
 
-FF14 萬魔殿零式十二層 P1 超鏈理論Ⅰ互動練習器。
+以 V0.2.16 為基礎的介面及程式結構重構版本。遊戲機制不變。
 
-## GitHub Pages 部署
-
-1. 解壓縮本 ZIP。
-2. 在 GitHub 建立公開 repository（例如 `Superchain-I`）。
-3. 將解壓後的檔案與 `assets` 資料夾上傳至 repository 根目錄，不要上傳外層 ZIP 或額外包一層資料夾。
-4. 在 Settings → Pages，Source 選擇 Deploy from a branch。
-5. Branch 選擇 main，資料夾選擇 / (root)，按 Save。
-6. 部署成功後，從 Pages 頁面取得網站網址。
-
-預設網址格式：`https://<GitHub帳號>.github.io/<repository名稱>/`
+## GitHub Pages
+將 ZIP 解壓後，將 index.html、styles.css、js/、assets/、.nojekyll、README.md 放至 repository 根目錄。Settings → Pages → Deploy from a branch → main / (root) → Save。
+所有素材使用相對路徑，不需要安裝套件、資料庫或建置流程。
 
 ## 操作
+WASD / 方向鍵移動，Space 暫停，R 重試同組；開始練習重新出題。支援滑鼠及觸控。觸控方向鍵僅在粗略指標裝置上顯示。
 
-- WASD 移動，Space 暫停／繼續，R 重試同組。
-- 開始練習重新出題；重試同組保留原題。
-- 練習、實戰、自動模式皆可使用。
-- 支援攻擊範圍及其他人 Buff 顯示開關。
+## 程式分工
+- config.js：主要時間軸、場地、傷害範圍、移動速度及天火安全參數
+- state.js：共用狀態
+- mechanics.js：隨機題目與機制判定
+- npc.js：NPC 跑位、塔及天火規劃
+- arena.js：Canvas 繪圖
+- buffs.js：原始 Buff 素材與狀態
+- ui.js：HUD、進度、小隊及紀錄
+- movement.js：移動、輸入及主循環
+- main.js：初始化、控制與事件綁定
 
-## 檔案
+各腳本使用傳統 script 並依 index.html 的固定順序載入，支援靜態網站部署。NPC 細部搜尋權重仍保留於 npc.js，避免在重構時改變行為。
 
-- `index.html`：完整網站，包含 CSS、JavaScript 和內嵌 Buff 素材，可離線執行。
-- `assets/buffs/`：七個原始 Buff PNG，保留供後續維護。
-- `.nojekyll`：讓 GitHub Pages 直接發布靜態檔案。
-- `README.md`：部署及操作說明。
-
-## 版本說明
-
-沿用 V0.2.16。天火半徑為場地邊長 15%；黑白塔位置及踩塔點隨機化；踩塔者於塔生成後追蹤實際座標。時間軸與部分機制參數仍為試玩版設定，尚未完整校準。
+## 測試
+64 組固定亂數種子，八種職能，自動模式完整時間軸；每 0.1 秒比較一次基準與新版，共 17,920 個狀態快照完全一致。另通過手動移動、暫停、重試、重新出題、HUD、顯示開關、紀錄篩選及七個素材完整性檢查。上述為 Node VM 程式回歸測試。
+測試環境 Chromium 禁止 file:// 與本機 HTTP 網頁導覽，故未完成真實瀏覽器視覺、觸控及線上部署驗證。
+時間軸及部分機制參數仍沿用 V0.2.16 試玩設定，未重新校準或修正既有判定問題。

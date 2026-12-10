@@ -1,221 +1,57 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>超鏈理論Ⅰ V0.2.16</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#181f29;color:#e6edf5;font:14px system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:20px}h1{font-size:24px;margin:4px 0}small{color:#a6b3c6}button,select{background:#303d50;color:#eef3fa;border:1px solid #53647a;border-radius:6px;padding:10px;cursor:pointer;font:inherit}button:hover{background:#475c72}.primary{background:#346e68}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}.layout{display:grid;grid-template-columns:minmax(0,640px) 1fr;gap:16px}canvas{width:100%;display:block;border:1px solid #788a9a;border-radius:6px;touch-action:none}.panel{background:#242f3e;padding:12px;border-radius:8px;margin-bottom:10px}#log{max-height:220px;overflow:auto;line-height:1.7}.ok{color:#92dfb5}.bad{color:#ff9898}progress{width:100%;accent-color:#dcb779}#clock{font-size:22px;color:#edcb85}#party div{padding:5px;border-bottom:1px solid #3a4657}.pad{display:grid;grid-template-columns:repeat(3,48px);gap:4px;justify-content:center}.pad button{touch-action:none}.hint{color:#c9d8e5;min-height:24px}@media(max-width:720px){main{padding:10px}.layout{grid-template-columns:1fr}}
-.buffIcon{width:24px;height:32px;object-fit:contain;vertical-align:middle;margin-right:5px}#party div{display:flex;align-items:center;gap:5px;min-height:38px}.display-settings{padding:10px 12px;background:#242f3e;border-radius:8px;gap:18px}.display-settings label{cursor:pointer;display:flex;align-items:center;gap:5px}.display-settings input{accent-color:#79c5ad}.self-hud{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:76px;padding:5px 12px 7px;margin-bottom:8px;background:#242f3e;border:1px solid #45566b;border-radius:7px;pointer-events:none}.self-hud-label{font-size:11px;color:#b5c5d7;letter-spacing:.06em}.self-hud-icons{display:flex;justify-content:center;align-items:center;gap:8px;min-height:48px}.self-hud-icons .buffIcon{width:36px;height:48px;object-fit:contain;margin:0;flex-shrink:0}.self-hud-empty{color:#8899ad;font-size:12px}.arena-wrap{position:relative;width:100%}.self-hud{position:absolute;left:60%;top:40%;transform:translate(-50%,-50%);z-index:2;width:max-content;max-width:38%;min-height:0;padding:4px 8px;margin:0;background:#18202acc;border:1px solid #53647966;gap:2px}.self-hud-icons{gap:6px}.self-hud-label{font-size:10px}@media(max-width:420px){.self-hud-icons .buffIcon{width:36px;height:48px}.self-hud{max-width:44%}}</style><main><small>萬魔殿零式十二層・雅典娜 P1</small><h1>超鏈理論Ⅰ <small>V0.2.16</small></h1><div class="row"><button class="primary" id="start">開始練習</button><button id="pause">暫停</button><button id="retry">重試同組</button><select id="role"></select><select id="mode"><option value="practice">練習模式</option><option value="real">實戰模式</option><option value="auto">自動模式</option></select><select id="speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select><label><input id="sound" type="checkbox" checked>音效</label></div>
-<div class="row display-settings"><b>顯示設定</b><label><input id="showAOE" type="checkbox" checked> 顯示攻擊範圍</label><label><input id="showPartyBuff" type="checkbox"> 顯示其他人 Buff</label></div><div class="panel"><b id="phase">準備</b>　<span id="clock">0.0s</span><progress id="progress" max="30" value="0"></progress><div id="hint" class="hint"></div></div><div class="layout"><div><div class="arena-wrap"><div class="self-hud"><span class="self-hud-label" id="hudRole">自身 Buff</span><div id="selfHud" class="self-hud-icons" aria-label="自身生效中的 Buff"></div></div><canvas id="arena" tabindex="0" aria-label="練習場地，使用方向鍵移動" width="640" height="640"></canvas></div><p><small>● 綠：鋼鐵　○ 藍：月環　✦ 粉：分攤　✴ 橙：分散　白框：玩家</small></p><div class="pad"><span></span><button data-key="ArrowUp">↑</button><span></span><button data-key="ArrowLeft">←</button><button data-key="ArrowDown">↓</button><button data-key="ArrowRight">→</button></div><p><small>WASD 為主要移動鍵；亦支援方向鍵、觸控與點擊移動。自動模式由系統控制八人。Space 暫停、R 重試。</small></p></div><aside><div class="panel"><b>個人狀態</b><p id="buff"></p><span id="score"></span></div><div class="panel"><b>小隊成員／生效 Buff</b><div id="party"></div></div><div class="panel"><b>機制紀錄</b><div id="log"></div></div></aside></div><small>試玩版：時間、判定半徑與職能分配暫定，非逐幀校準。天火半徑為場地邊長的 15%（96px），塔半徑 24（640×640 場地）。</small></main>
-<script>
-const $=id=>document.getElementById(id), c=$('arena'),g=c.getContext('2d'),roles=['MT','ST','H1','H2','D1','D2','D3','D4'],C=[[490,150],[490,490],[150,490],[150,150]],keys=new Set(),R=c.width*.15,TR=24;
-roles.forEach(r=>$('role').add(new Option(r,r)));$('role').value='H2';
-let q,P,t=0,run=false,paused=false,last=0,idx=0,fx=[],towers=[],logs=[],ok=0,bad=0,dest=null,audio;
-const times=[3,8,14,14.5,19,21,22,24,26,28];
-const names=['靈魂刻印','第一組超鏈','第二組月環','黑白直線分攤','第三組第一次','第三組第二次','黑白塔生成','天火分散','黑白踩塔','結束'];
-const auto=()=>$('mode').value==='auto';
-const showAOE=()=>$('showAOE').checked;
-const showPartyBuff=()=>$('showPartyBuff').checked;
-const me=()=>roles.indexOf($('role').value),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),clamp=x=>Math.max(12,Math.min(628,x));
-function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function generate(){let a=Math.random()*4|0,d=Math.random()<.5?1:3;let x=shuffle(['白偏轉','白偏轉','黑偏轉','黑偏轉']),y=shuffle(['白塔','黑塔','白分攤','黑分攤']);return {route:[a,(a+d)%4,(a+2)%4],inside:Math.random()<.5,pair:Math.random()<.5,pairDps:Math.random()<.5,first:Math.random()<.5,b:Math.random()<.5?x.concat(y):y.concat(x)}}
-function frame(s,u,v){let p=C[q.route[s]],dx=320-p[0],dy=320-p[1],l=Math.hypot(dx,dy),f=[dx/l,dy/l],left=[f[1],-f[0]];return [clamp(p[0]+u*left[0]+v*f[0]),clamp(p[1]+u*left[1]+v*f[1])]}
-function ring(i,s,inside,pair=false){let k=pair?i%4*2:i,a=k*Math.PI/4+Math.PI/8,r=inside?40:96;return frame(s,Math.cos(a)*r,Math.sin(a)*r)}
-function white(b){return ['白分攤','黑偏轉','黑塔'].includes(b)}
-function beam(i){let b=P[i].b,group=P.map((p,j)=>white(p.b)===white(b)?j:-1).filter(j=>j>=0),k=group.indexOf(i);return frame(1,white(b)?24:-24,(k-1.5)*7)}
-function initTowerPlan(){
- let plan;
- for(let n=0;n<100;n++){
-   plan={白:frame(2,30+Math.random()*36,-55+Math.random()*45),黑:frame(2,-30-Math.random()*36,-55+Math.random()*45)};
-   if(dist(plan.白,plan.黑)>=TR*2+12)break;
- }
- q.towerPlan=plan;
- q.soakOffsets={};
- for(let col of ['白','黑']){
-   let a=Math.random()*Math.PI*2,r=4+Math.random()*8;
-   q.soakOffsets[col]=[Math.cos(a)*r,Math.sin(a)*r];
- }
-}
-function towerPos(b){return q.towerPlan[b[0]]}
-function towerPreview(col){
- let holder=P.find(p=>p.b===col+'塔');
- return holder===P[me()]&&!auto()?holder.p:towerPos(col);
-}
-function stageSoaker(i,col){
- let center=towerPreview(col), holder=P.find(p=>p.b===col+'塔');
- let other=P.find(p=>p.b===(col==='白'?'黑':'白')+'塔');
- let best=null,cost=Infinity;
- let origin=P[i].p;
- for(let r of [58,74,92])for(let j=0;j<24;j++){
-   let a=j*Math.PI/12,p=[clamp(center[0]+Math.cos(a)*r),clamp(center[1]+Math.sin(a)*r)];
-   if(dist(p,center)<48||dist(p,holder.p)<48||dist(p,other.p)<48||dist(p,towerPreview(other.b[0]))<48)continue;
-   let v=dist(origin,p)+.25*dist(p,center);
-   if(v<cost){best=p;cost=v}
- }
- return best||origin;
-}
-function soakTarget(i){
- let b=P[i].b,col=b[0]==='白'?'黑':'白';
- let z=towers.find(z=>z.color===col);
- if(!z)return stageSoaker(i,col);
- let center=z.p;
- let off=q.soakOffsets[col];
- let p=[clamp(center[0]+off[0]),clamp(center[1]+off[1])];
- // Keep the destination inside the actual tower even at the arena edge.
- return dist(p,center)<TR-4?p:center.slice();
-}
-let firePlan=new Map(),firePlanAt=-Infinity,fireOrigins=new Map();
-function dropperExit(i){
- let nominal=frame(2,P[i].b[0]==='白'?25:-25,35);
- if(towers.every(z=>dist(nominal,z.p)>TR+20))return nominal;
- let origin=P[i].p,best=nominal,bestCost=Infinity;
- for(let r of [48,64,80,100])for(let j=0;j<24;j++){
-   let a=j*Math.PI/12,p=[clamp(origin[0]+Math.cos(a)*r),clamp(origin[1]+Math.sin(a)*r)];
-   if(towers.some(z=>dist(p,z.p)<=TR+20))continue;
-   let cost=dist(p,nominal);
-   if(cost<bestCost){best=p;bestCost=cost}
- }
- return best
-}
-function nonFirePos(i){
- let b=P[i].b;
- if(b.includes('分攤'))return t>=26?P[i].p:soakTarget(i);
- return t<22?towerPos(b):dropperExit(i)
-}
-function planFire(force=false){
- if(t<21||t>=24)return;
- if(!force&&t-firePlanAt<.20)return;
- firePlanAt=t;
- const safe=R+8, preferredGap=R*1.65;
- const obstacles=[];
- P.forEach((p,i)=>{if(!p.b.includes('偏轉')){obstacles.push(p.p,nonFirePos(i));if(p.b.includes('塔'))obstacles.push(towerPreview(p.b[0]))}});
- towers.forEach(z=>obstacles.push(z.p));
- const ids=P.map((p,i)=>p.b.includes('偏轉')?i:-1).filter(i=>i>=0);
- // Reserve the manually controlled fire player's current position for NPCs.
- const manual=!auto()&&ids.includes(me())?me():-1;
- if(manual>=0)obstacles.push(P[manual].p);
- const next=new Map();
- const towerPoints=towers.length?towers.map(z=>z.p):P.filter(p=>p.b.includes('塔')).map(p=>towerPreview(p.b[0]));
- const candidates=(origin,limit)=>{
-   let arr=[origin.slice()];
-   // Random samples across the entire arena, plus a jittered reachable grid.
-   for(let j=0;j<420;j++){
-     let a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*limit;
-     let x=origin[0]+Math.cos(a)*r,y=origin[1]+Math.sin(a)*r;
-     if(x>=12&&x<=628&&y>=12&&y<=628)arr.push([x,y]);
-   }
-   for(let x=24;x<=616;x+=32)for(let y=24;y<=616;y+=32){
-     let p=[x+(Math.random()-.5)*22,y+(Math.random()-.5)*22];
-     if(dist(origin,p)<=limit)arr.push(p)
-   }
-   return arr
- };
- function choose(i,blocked){
-   let origin=P[i].p,old=firePlan.get(i),limit=Math.max(0,(24-t-.08)*(i===manual?125:165));
-   const clearance=p=>blocked.reduce((m,b)=>Math.min(m,dist(p,b)),Infinity);
-   const towerGap=p=>towerPoints.reduce((m,b)=>Math.min(m,dist(p,b)),Infinity);
-   // Keep a good destination stable unless changing conditions make it unsafe.
-   if(old&&clearance(old)>=preferredGap&&dist(origin,old)<=limit+1)return old;
-   let best=null,bestCost=Infinity,fallback=origin,bestClear=-Infinity;
-   let pool=candidates(origin,limit);
-   if(old)pool.push(old);
-   for(let p of pool){
-     let d=dist(origin,p);if(d>limit+1)continue;
-     let gap=clearance(p);
-     if(gap>bestClear){bestClear=gap;fallback=p}
-     if(gap>=safe){
-       const shortfall=Math.max(0,preferredGap-gap);
-       const cost=-1.5*towerGap(p)-2.2*Math.min(gap,R*2.8)+shortfall*16+d*.12+Math.random()*65;
-       if(cost<bestCost){best=p;bestCost=cost}
-     }
-   }
-   return best||fallback
- }
- // Closest-to-danger first, then reserve each chosen destination.
- let orderScore=new Map(ids.map(i=>[i,obstacles.reduce((m,p)=>Math.min(m,dist(P[i].p,p)),Infinity)+Math.random()*80]));
- let ordered=ids.filter(i=>i!==manual).sort((a,b)=>orderScore.get(a)-orderScore.get(b));
- for(let i of ordered){let p=choose(i,obstacles);next.set(i,p);obstacles.push(p)}
- if(manual>=0){
-   // Hint only: do not reserve the player's own current position against itself.
-   let blocked=obstacles.filter(p=>p!==P[manual].p);
-   next.set(manual,choose(manual,blocked))
- }
- firePlan=next
-}
-function finalPos(i){
- if(P[i].b.includes('偏轉'))return t>=24?P[i].p:(firePlan.get(i)||P[i].p);
- return nonFirePos(i)
-}
-function target(i){if(t<8)return ring(i,0,q.inside,q.pair);if(t<14.5)return beam(i);if(t<19)return ring(i,2,q.first);if(t<21)return ring(i,2,!q.first);return finalPos(i)}
-function reset(keep){fireOrigins.clear();firePlan.clear();firePlanAt=-Infinity;if(!keep||!q){q=generate();initTowerPlan()}P=roles.map((r,i)=>({p:[320+Math.cos(i*Math.PI/4)*50,320+Math.sin(i*Math.PI/4)*50],b:q.b[i],pol:'',polUntil:0,mark:'',fire:false}));t=0;idx=0;run=false;paused=false;dest=null;fx=[];towers=[];logs=[];ok=bad=0;$('pause').textContent='暫停';ui();draw()}
-function tone(){if(!$('sound').checked)return;try{audio=audio||new AudioContext();audio.resume();let o=audio.createOscillator(),v=audio.createGain(),p=audio.createStereoPanner();p.pan.value=q.route[0]<2?.85:-.85;o.frequency.value=q.route[0]===0||q.route[0]===3?700:440;v.gain.value=.05;o.connect(v).connect(p).connect(audio.destination);o.start();o.stop(audio.currentTime+.2)}catch(e){}}
-function start(keep){reset(keep);run=true;c.focus({preventScroll:true});tone()}
-function record(n,v){if(v===true)ok++;if(v===false)bad++;logs.push({n,v,t})}
-function add(type,p,r,extra={}){fx.push({type,p,r,end:t+.65,...extra})}
-function aoe(s,inside){let p=C[q.route[s]],d=dist(P[me()].p,p);add(inside?'donut':'circle',p,inside?65:69);return inside?d<=65:d>=69}
-function beamHit(p,end){let dx=end[0]-320,dy=end[1]-320,l=Math.hypot(dx,dy)||1,x=p[0]-320,y=p[1]-320;return (x*dx+y*dy)/l>=0&&Math.abs(x*dy-y*dx)/l<=15}
-function event(k){let m=P[me()],b=m.b;
-if(k===0){P.forEach(p=>{if(p.b.includes('偏轉')){p.pol=p.b[0];p.polUntil=26;p.fire=true}else p.mark=p.b});record(names[k])}
-if(k===1){record('第一組內外圈',aoe(0,q.inside));add('fan',C[q.route[0]],920,{angles:fanAngles(),pair:q.pair});record(q.pair?'兩人分攤站位':'八人分散站位',dist(m.p,ring(me(),0,q.inside,q.pair))<28)}
-if(k===2){record(names[k],aoe(1,true));add('circle',C[(q.route[1]+2)%4],69)}
-if(k===3){let w=P.find(p=>p.b==='白分攤').p.slice(),d=P.find(p=>p.b==='黑分攤').p.slice();add('beam',w,15,{color:'白'});add('beam',d,15,{color:'黑'});let hits=P.map(p=>[beamHit(p.p,w),beamHit(p.p,d)]);let h=hits[me()],col=white(b)?'白':'黑';record(names[k],h[col==='白'?0:1]&&!h[col==='白'?1:0]&&hits.filter(x=>x[col==='白'?0:1]).length===4&&m.pol!==col);P.forEach((p,i)=>{let a=hits[i];if(a[0]!==a[1]){let color=a[0]?'白':'黑';if(p.pol!==color)setPol(p,color)}if(p.mark.includes('分攤'))p.mark=''})}
-if(k===4)record(names[k],aoe(2,q.first));
-if(k===5){record(names[k],aoe(2,!q.first));planFire(true)}
-if(k===6){towers=P.filter(p=>p.b.includes('塔')).map(p=>({p:p.p.slice(),color:p.b[0]}));P.forEach(p=>{if(p.mark.includes('塔')){let col=p.mark[0];if(p===m&&p.pol===col)record('放塔同色極性',false);if(p.pol!==col)setPol(p,col);p.mark=''}});record(names[k],b.includes('塔')?dist(towers[0].p,towers[1].p)>TR*2:undefined);planFire(true)}
-if(k===7){
-let fire=P.filter(p=>p.b.includes('偏轉'));
-let fireOK=fire.every(p=>p===m?P.every(x=>x===m||dist(x.p,m.p)>R):dist(p.p,m.p)>R);
-fire.forEach(p=>add('fire',p.p.slice(),R));
-record('天火分散',fireOK);P.forEach(p=>p.fire=false);
-}
-if(k===8){
-let z=towers.find(z=>z.color!==b[0]);
-let towerOK=b.includes('分攤')?!!z&&m.pol!==z.color&&dist(m.p,z.p)<=TR:towers.every(z=>dist(m.p,z.p)>TR);
-towers.forEach(z=>add('towerHit',z.p.slice(),TR,{color:z.color}));
-record('黑白踩塔',towerOK);P.forEach(p=>{let h=towers.filter(z=>dist(p.p,z.p)<=TR);if(h.length===1&&p.pol!==h[0].color)setPol(p,h[0].color)});
-towers=[];
-}
-if(k===9){run=false;P.forEach(p=>{p.pol='';p.polUntil=0;p.mark='';p.fire=false});record('機制結束')}
-}
-function circ(p,r,fill,stroke,w=1){g.beginPath();g.arc(...p,r,0,Math.PI*2);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=w;g.stroke()}}
-function txt(s,p,size=14,col='#e9f0f7'){g.font=`600 ${size}px system-ui`;g.textAlign='center';g.textBaseline='middle';g.fillStyle=col;g.fillText(s,...p)}
-function line(a,b,col,w=2){g.beginPath();g.moveTo(...a);g.lineTo(...b);g.strokeStyle=col;g.lineWidth=w;g.stroke()}
-function orb(s,type,start,end,angle,other=false,len=85){let p=C[other?(q.route[s]+2)%4:q.route[s]],a=[clamp(p[0]+Math.cos(angle)*len),clamp(p[1]+Math.sin(angle)*len)],f=Math.max(0,Math.min(1,(t-start)/(end-start))),z=[a[0]+(p[0]-a[0])*f,a[1]+(p[1]-a[1])*f],col={donut:'#73baf4',circle:'#6aca78',pair:'#d892d2',spread:'#f0ae61'}[type];circ(p,12,t>=start?'#e8c565':'#79acd6','#e8e1b9',2);line(z,p,col);circ(z,12,type==='donut'?null:col,col,type==='donut'?5:1);if(type==='pair'||type==='spread')star(z,type==='pair'?4:8,17,type==='pair'?6:8,col)}
-function star(p,n,outer,inner,col){
- g.beginPath();
- for(let i=0;i<n*2;i++){let a=-Math.PI/2+(n===4?Math.PI/4:0)+i*Math.PI/n,r=i%2?inner:outer,x=p[0]+Math.cos(a)*r,y=p[1]+Math.sin(a)*r;if(i===0)g.moveTo(x,y);else g.lineTo(x,y)}
- g.closePath();g.fillStyle=col;g.fill();g.strokeStyle='#fff0db';g.lineWidth=1.5;g.stroke()
-}
-function fanAngles(){
- let center=C[q.route[0]];
- let chosen=P.map((p,i)=>({p,i})).filter(({i})=>!q.pair||(q.pairDps?i>=4:i<4));
- return chosen.map(({p,i})=>{let dx=p.p[0]-center[0],dy=p.p[1]-center[1];if(Math.hypot(dx,dy)<.001){let v=ring(i,0,q.inside,q.pair);dx=v[0]-center[0];dy=v[1]-center[1]}return Math.atan2(dy,dx)})
-}
-function drawFans(p,angles,pair,preview=false,r=920){
- let half=18*Math.PI/180;
- g.save();
- angles.forEach(a=>{g.beginPath();g.moveTo(...p);g.arc(...p,r,a-half,a+half);g.closePath();g.fillStyle=pair?(preview?'#d892d226':'#d892d25c'):(preview?'#f0ae6126':'#f0ae615c');g.fill();g.strokeStyle=pair?'#edb2e5':'#ffc27d';g.lineWidth=preview?1:2;g.stroke()});
- g.restore()
-}
-function draw(){g.fillStyle='#303e49';g.fillRect(0,0,640,640);for(let i=0;i<=640;i+=40){line([i,0],[i,640],'#42525e',1);line([0,i],[640,i],'#42525e',1)}circ([320,320],151,'#282f3d','#8290a2',2);txt('ATHENA',[320,320],20,'#9aa8ba');[[320,75,'A'],[565,320,'B'],[320,565,'C'],[75,320,'D']].forEach(([x,y,n])=>{circ([x,y],15,'#903b48','#dfc5ca');txt(n,[x,y])});C.forEach((p,i)=>{circ(p,15,'#294d69','#bad3e2');txt(i+1,p)});
-if(run||t>0){if(t<8){orb(0,q.inside?'donut':'circle',1,8,.4);orb(0,q.pair?'pair':'spread',1,8,2.3)}if(t>=5&&t<14){orb(1,'donut',9,14,1);orb(1,'circle',9,14,2,true)}if(t>=12&&t<21){if(t<19)orb(2,q.first?'donut':'circle',14,19,1,false,70);orb(2,q.first?'circle':'donut',14,21,2.5,false,112)}if($('mode').value==='practice'&&t<28)circ(target(me()),13,'#75ddad33','#a8f6cd',2);
-if(showAOE()&&t>=0&&t<8&&($('mode').value==='practice'||auto()))drawFans(C[q.route[0]],fanAngles(),q.pair,true);if(showAOE())fx.filter(e=>e.end>t).forEach(e=>{if(e.type==='fan')drawFans(e.p,e.angles,e.pair,false,e.r);else if(e.type==='donut'){g.beginPath();g.rect(0,0,640,640);g.arc(...e.p,e.r,0,Math.PI*2,true);g.fillStyle='#78baff44';g.fill('evenodd');circ(e.p,e.r,null,'#83c2ff',2)}else if(e.type==='beam'){let dx=e.p[0]-320,dy=e.p[1]-320,l=Math.hypot(dx,dy)||1;line([320,320],[320+dx/l*900,320+dy/l*900],e.color==='白'?'#bfe8ff99':'#ed647999',30)}else if(e.type==='towerHit')circ(e.p,e.r,e.color==='白'?'#a6dcff66':'#e7637766',e.color==='白'?'#a6dcff':'#e76377',3);else circ(e.p,e.r,'#eea75b55','#f0bc7c',2)});towers.forEach(z=>{circ(z.p,showAOE()?TR:10,z.color==='白'?'#a6dcff44':'#e7637744',z.color==='白'?'#a6dcff':'#e76377',3);txt('塔',z.p)})}
-P.forEach((p,i)=>{if(i===me())circ(p.p,17,null,'#fff',3);circ(p.p,12,i<2?'#528aca':i<4?'#549d76':'#b95165','#d7e0eb');txt(roles[i],p.p,11);if(t>=8&&t<=14.5){let dx=320-p.p[0],dy=320-p.p[1],l=Math.hypot(dx,dy)||1;line(p.p,[p.p[0]+dx/l*22,p.p[1]+dy/l*22],'#fff1a0',2)}let live=(i!==me()&&showPartyBuff())?liveBuffs(p):[];live.forEach((key,j)=>{let im=buffImages[key];if(im&&im.complete&&im.naturalWidth)g.drawImage(im,p.p[0]-live.length*10+j*20,p.p[1]-39,18,24)})})}
-const buffAssets={"黑塔": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAgCAYAAAAIXrg4AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAMMSURBVEhL7dZdldswFATgMEgZpAxSBi4Dl4EhpAxSCIEQCIYQCIFgCIbQ+WQp603S3W370of6nFnJ92fm6kqOdvP/+aeeT8Hn4MtfAgeu29OIz8G83W5/Cf4PxEyVC2d5CIx938/jOM7XwLjGJWA3tvm0sq3n4ruuI0SkrITSdBiGOSrzEBCDw2p+DPiPfeISe602MRe+2E7BMcCFs3KXvk3nBPVRpm48B6cKNjghaoR5HyrMrxHGUUQXAXgRELgPECEnst/v52PGJiKGb6oCffxdwD91bC+rehBAJvgcSGzvRSQ4BeyHkF0Q7iNY/cYxYFeQQh4EdjkBp2BfT8Nxt5vPwRB4P2Q8BYfdUsSUcYhdXhect7t5jE2cQh4EJO8W43wMutW8r/NDIVrIpozs2+qfYlPQIeNTAZUzDjXBvMHKuk2qDQgUstj3AQE57wqojlGSqiXe3uPzrhVjQdoRsSZwv4IhrZIbvAjo52Ex3kQkImfTPtUvbdKiXWkjAfGXCI5vCdhIhGuRNkeuTX2gkGtgD5oAvxVd3hJwGhjXIrCQL5tun6zokrm4diiInCNA2AqdvJr/uAfQRAp50Hrd9qAQVZt4oxxtUsBTAefeaaiOkoC8VbmsZPlWLoGWIG4gSFyh/TOBvf7FuBZpFbaVlIOAHEn1Az+bQyDmqUAXo8C1yLq6sgdlnjZkFLsWUIB9IIxLfrASiLLAJiJQUDtNCMbAB3YvAArgA8dVbvB6BchAshGpEwNNFDkh7y0euXfkxvtN9mcql0tWIZiA4GuAXMsk5gaZk1XAV8jqePOFw2WEswm41k42udxG+anVrkYORBuBEfit0IoU48PLpTFfw1H34EflLo8JQ7lo3Eh+/5EgQ9R63ISgFBHiXCbzlBz3gv0Iz/fK+ephsB/5cBcht5MfsLaadUugXESJccFUYkXieCBfP00oxzrnOgT2x0WiHeU4Zu7+Za/EMb9PvH4Ewtdg9DtlNbf/GhDHxldjWvxvP5KchG8BsmxBgTkb3x8R3z+tQoSN9APEm81PWVsVAxvPCsEAAAAASUVORK5CYII=", "白塔": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAgCAYAAAAIXrg4AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAMiSURBVEhL7ZVbldtAEETNQGHgMHAYOAwUBgNBYaCFIAiCIAiCIAiGMBBSt3raj0i7J4+ffGTOtuehUVV1dXt9+j/+qfFJ8Vnx5S8DDLDuI4FnRe267t3g+S/cuTUsMD0gWEop9Xa71e1W66aPdatVSwdnqz42PdffhwOMvu8hgsSZwKRzAQh0Xm91nG910rzqBYL1MOlsgbiJ8P1H8H4O1mA2bPvm57w8CwQCcVUtHbPOy7T5HAGz0ntkFDN7AhyGMIlngriAyiK1D/AIwAfFqM0CUOC8DIgWkbcMXgnioQCE2o9SqxmCSR4tvKwYlMWhTZpzJMmeQBdJH5XXYbtnkQTYBDEECMEmgCDLOWkOCbgAAV5fGoG4qraerwIn3ADLZoIEZM66sEbsIUH4v9VeQfc8E0BKZlmHBMMdZvb2HwId7ggoHASAn4uswAbdlug7ATEInMAmwJIAcBNoc5jBc4Eh6MdGoFRmARRtwjoaAKuim1xUi4us9Hdcg3uBRQAJgNgzqMIQsYc4CPRM9wHNSLJVwf4dgiiknrstUV8kP4iiu1xorbkPKAFoBuAUfEfgfweNgEC1CaaYIaSzLsPqLFJ1BoTYhn3s9wRSVRrBRVag2MpbBnrkGtg+HRR9QYZ5NSgz4iYp5/tyTOAMoshEZkANIOAMi+gyyEcUO6Lj3HVk4mwOLIoCR6dYsQvbasBaH1EDWplsg2AS4D0glEVkdEjAS7SnXzRohMT73wUkCZ6ReyzCth7LRLIn4GXUKQAiC+zJIgvDYHmH2nDuRtBDMiuyLux7JeDDNbDnqOKyVQVZzl6L1KDeP5qAcwQMZB8Z3H9w+FmbrterizOhuqnczY0AQEicSWYIiYSMy1ovlwsEbw3bg8Vbpx/tXr/NtOwoZdiWyg2OLSLABoO3PeCovvalnuKH/3vDfBkcUI+JS2UYTZT2uJg5YwuqHTorQwKjGowd+PNIopmMhnGKjKT0OfzFlD/c0d2pvfMh8PPgIvFVsXTns4hm2UZGaketu+4M8NLu5P3fHrxEJ3xTAEZnEKw549kfAf88UiGACfoLwKfTD5NjmKCZgmJWAAAAAElFTkSuQmCC", "白偏轉": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAgCAYAAAAIXrg4AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAMLSURBVEhL7ZVbmdswEIXDwGXgMkgZuAxcBoLgMtBCEARDMARBMARDMISef6TxKmtnv+3uSx86X04k63LO3BLf/ts/Zd+E78KPLwIOuA5z4lnYu657CvY/cGarXHCaIbCEEPZt2/YrY30Vnu23xplxHBFCxCJBSevlMt9MwSpkfc3LaqOb7el5AXm1kedKYSJwVm7Lmwk4KYCQi0nkcyaCRhBSgTnEdlbPrHuk4gSPAoVg12FItj3OoAiwBhCE9MpYJ1rGk4B7AllaKjljO5cYURGpRVvvmNcPIvks4OSQTUJSJOIzpLzvQQsTAjpTzr6myeeIYtcC1fOQJMJcxHEpQGSyvdXOlLposbG2EfK6ngXwDO8RwGODyA2aR4viNVVO5uaRYJvmFwKkQD0cVyODdK5wAdujHjVVrXEfYJdFJkRScJ8QaKIANUXsWX1IU42C7jPv6Z5aBIROAuQVD/ugkTSJtMVw7JU6lG5TLYAInZwhKeyTAB2Ch5AwBnmqjwFB1rqQjygQwPMsRg3HP4A3wEkg4KEu4ynkVofqvRVYax4FIw61IuVXn0s0mp8ESA95dlLd16UyAhMSArXQxBxRgSalIwp4johFdCVAYSGgqBDr0UIHzBHxqHCkCOCUaqIDTs7Z5ep3wCEIIIeUfOpTRoE19jiDI4PqQsEt6ipgaVKKiOgkQAR4iQcQvzVE2CNCBEbVhFQhEnSRSCbVIFpETyJAwLyvpK2xxp6lCgF5TlOYSBUofzHwPArwtc1siMAjAG7+zJ4LqGP3XpO7IhjxXpuRFMFTIjheOLzW0jAMpqx7Rw3crAYa2VPqTQC4wCDVUL1PWb+V+x2Bl8ptxuSl00t7DJP1NiIYA3Nl5CBnBBQaAVo3yuthDP7i/105H4wF6pE4FGOU5+VFYqkRJoVgnmoNkBYKjFO3QozXcJzIW3OhGaGU5tI9lnf1v7ydRU5EU0xOnOqdd4lb4yD4KSx936u3Z2s/6xaJdlpjr57x839tXKITfgmQ0RmAOWvsfYr4rbmHEDrpB4hvtz+A59PjdsPK+wAAAABJRU5ErkJggg==", "黑偏轉": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAgCAYAAAAIXrg4AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAALpSURBVEhL7ZbbtZswEEVvB04HTgekA9IB6YASSAfcEiiBEijBJVACJVBC9h5rbGJg3Tx+8hGtdSwhjc6ZGQ3Ib//bP9U+gc/gy19CDrkeLYlHsF4ul1O4/gs2S+GSM5oCU9M06zRN6wzst7iBo/kz1HWtkCIRiUpL17briEgLFBPdZtyDYfN8hhYeIWfhjrwtkjcoq24/FPRlTnTONay/kL6iCIingJ5XhUhiRaqqCtKdCGhfkM4JRXYCsQjhABogefYd6IHrwvEEbuyZgM8t0D5smNsJVFRAD+ythu56XQfQAJ9b+t5nxpKvXfcEHmtbs3YFFeOdgJuv98m1A/Vm3JRxCwYgIYleCXtdHCMyGwFrpwJ67qQkSZgwMgUrMDJO8hGiiKY8u1eeQwFT4qQken25G8RzD4xOkUMBovhQwBxL7EKSGkl/eZKbHt6eR4pmUwS2KToVMHcabEUcPz2/kys8Q6DAAwgaWQrUZwJOpogpEpJPkE/0KWAky6aSbux13hRZSYcCnkGSauiGreeJCYIgf4nAqIxC50z3TsAyzZQIRdyQHutl5l6Y+xtC5j5KNed59p3YCRhWVwgV8AwyXaZne7BWjhU0YC8cK5bvhOI7Ad9YD8iaVyQFHOtlkkuWNoqLiJK5ibWsqp1AW90/Ax5SeIZBpAnwcYkIJJDsDO5LZw4EqGMMmisoInGoQHLDV0DhQ3LgmR0J+LN4mVhJLQIthnEeIATYEJXCZkUkknAL5/Iclr6X/HHheK3xleb0IfJbr5Dkbpzpo96LyFIXkQNy7eZhiE82nO+FO5qDd98BL44RstGejVHzeLQViUhYi3dDcmxn1r14ysX/vXD+1JzwPAaFvI9vIIgVEIoZBb3vRVw6iHrLuYe9ei3HjnzbUgjn8FKBcQyBhecQgHQG/hEoxGTqY+Jt01B8BaScnJtfSD1Ax+XbRQ2ETdr/dnOTlfANSGZlCMfOufZHxK8tPZQwSX+B+O3tB5gsfAuK5CFmAAAAAElFTkSuQmCC", "黑分攤": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAgCAYAAAAIXrg4AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAOVSURBVEhL7ZVRldswEEXDIGWQMnAZuAxcBobgMvBCMARDEARDMARBEITeO5aS7CZ7dtv+9KM650WKNHpvNDOST//bP9W+gK/g219CDrmurRGvoJzP53fh+idscuWSM5oCaRiGsqVUMrBPd9hBmw+bbSsl7yAH3u7p+14hReIkKuV5HMuGyAQUG8FSx8IxXpSEXV5X+BEAeZoOu7HuY32e53aSOIVxy5KPKKtunyrWOiccs/t6grwsYSNxr4gc01VA3AQk7TQGG4j/XVcWeonHjnm8zGk9PKdvds0BBaaZE3GKB4EesgFstZe89TPYIcjL4b3YJXOdeW3i5HpPyBR+EOiogAT6Wg3L5VISGBmP9JnNZJLIQG6cmb8w3xAOIboy3ocnApJ3x2RZwFDHlALedyR2ITR4T3ydi5IErTwvCHiijfFOEbgX3IXIDUzOYDwWywUsl3MpLTRslKB3vRIHOV4POBHk5MD8uB/cBBYWnXSzJ5B8OrGBcERowI6HIX5HLnpCYjizJQz5jkNygZvAhKHELiiynQHJKmyIpLLZ9SuxYxCVhgAX4MgP5Dv5kgfcBC5smpiUxFzo0REavKdPzLUCaORnbLyYZBdHOCHEOrISrgcBq8hNiuyM91rzUe/kwaS/8p7e0rR8Cxdug9j8ReWBBwFzcMTdqmETVRNxZ+ychJ5ScnsTGzfb0GiHQ62s+/cELL+VfueyRGLpnVM4SBs8EbHPIHJk3MmDe83f8EzAYxmajKE17zuzYeQGSTtI9cwb70Pojefahq23OrFuhQ3YPg2RN3Br5JYa/w2N5CZXjxcINy8b4iY2bAmRtt5s8/SugCV5vDWEhs2GRuIezybWEmQiXlILQO8JoXfD0Oh9PCv00zMB4+6Hw42GJo4L+ULpbRD7QjrOkEdiFVAYUk/qPRIj9+etgD85ShIi82C5edzVuiYkflA8tt+MCI3O0Ps0zNz2WdIqMGOnvZxNwM8azz41zUaT51H1YkdUY8dutGriOeAUxt3Kk9z4C8t2Zb1jDc6Xyh3NwYs17gfHcCTFyMlMmCTfFGAtklrj7kmjvLm5ElsIcsD1s3K+ak6Yj0Wj+HDwNPtFi2ejeU+lGZogZs5vtF+1SqzXcjyQ37cmhJN4KekdDE2SmNDNoBLzhH1MfN80FN8BdwhvOU3kCJEgZs61atPsf7u5yUr4ASSzMoRj51z7I+K3rXkoYSP9BPHp9As8OtKcY1+stAAAAABJRU5ErkJggg==", "白分攤": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAgCAYAAAAIXrg4AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAANKSURBVEhL7ZZRmZ0wEIVxQB1QB9QB6yB1gITUASshEiIhEiIBCUiIhJ5/SFgul91u25c+dL4vwA2ZOXPOTMLt/ts/ZV80vmp8+8tBDGId1gJHjdL3/buD959Ys9VYxDQDIM3zXLZtKxjXrEvSJa2686w7c7xjvGfEcM4BBIgxAUnzWwXY3Qk6Ry1eNEIpLpfiBRI0b4B1AGrAGs2IQ8wa23Tb1lXeB8huQVOTIk4CmdIOMmvO6867M0CSX8a/+iom4w0grVsBxJgAJmOxl/cogFFAo0AAggnB5fIgF7+JUxk8Aiw45bXknEtK0cAwsnOSavQVpLKAQbwBaiBPAGSJE+jez2VZfIlR4suYH/S+V+p9LAYyAVSlCgqIRA3kFqBXWpMylY8YpDJNUxmG4WAyi0ongE5MOoEMJ6lgCQh3bL2TqFeGnUDICpo5J2s356aySjacSYA1HWyoh9aatHpn7SxHMG5rAHWckQLazQAIy2LPJpXqYCBSbxCA05xw7R01AeCWAZRxwnmUB1k1y5LMukuDFqUWBlLrYe2rgQ9u+a4G0O0AuUh1NeacIhlArQdy6acxQcp4B0BAKONAMZEKfS3omo+9gSEFLHepHuvBvrkF4CWLWNykoqgmlaRhb3BvxvrWGI0FMiPXLQBFgqaxAOQslQLCIIbwsMuP1p11V1KAAEDLPgGASl8fLE5Sta6ChdP+8N4bG6aPepAQLORvwFcAehjasKAzbqWSzdobvZzZ7dsmVpp/q8ee2AjoHQCZPrEgM00ilZVDBR/0YRmGvoSw2E4n46MeAhl+BYCOBwtA5HjuKs4oAnCcUJclREugHSVXAC4VgDpsjzI1FhepkIggHIoUPugkRio2oVMfE7PGts9asGy0aO8mfWBE++goK/gO0qSiyOM4GAhScZywP+YoCceR+dca24yHVz7aTt/mgK4CGdEWugDUgqN1k4ojxHyUHIcj33V+K9aPGvPBmKAeocPJL/vXjJZrIFWq81mVYrRayK9lTYyn4GdrQNGyW4KKXgsHC4ooCkFzQQWuGYfq82Hgs7GQ8aKRen14HJ0iEPun4Qls+qe6pq3/bcOJTviuQTA6g8Ezc7z7o8BXaxkSsAX9ROCu+wmEUF7Mml1dIAAAAABJRU5ErkJggg==", "天火刻印": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAgCAYAAAAIXrg4AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAANGSURBVEhL7ZXdlZwwDIWnA9IB6YB0wHZAOqAE0gFbgktwCZTgElwCJbiE3E+WZ5mB3WySlzxE52jw2NK9+jPc/ss/JV+kX6Xf/lLBAOsuDThKS9d17yrnn7DZHQtMEwi2eZ7LnnMp+170Y+s9JZZV8l5yyiVtyZ6I2eBjtrmey2ccR4ggsUxg2g0sA+gk0n3bzBHJMZW4xrLMawl6QrSta9mjbKQ5Rv0PJSyLbOaWiWVB3TzOCnyUXUBI1nOZlzJNkyKcyjzNThAtg6LzqP+AUw1hogeCJ+C7sA8A6StCACYRREWaQ7QsOYMIQjKA/ExAiX4lskkCicrEgCH2chbKKRJI47JeEcjAak5E3g9TetCyczD6dBI/o+EiOhFksSZFFqnhMJSgWrPetEdUVgYFQDNTCD5hjVji4C2TE0GKQY0UgJQ6rgIPEKgkVmtNCmSriGf1wEhlS7a1LApOig++JwKAN5Q66nmPUOW43w89Oatlc9E+5xki/FWJud6DRwK/haaddOj6sihammo9AUgAQdGvZKBA2r6p1jZJZH81RUcCtJJ0Zbx1AhwFrgmiBFpD8pAFQqZk4T1ynDcCajepuSiA1mCvabamqgw4a0/vldoDvT6uBKITgaUnxyRlLbNqfSXUHJvnLA5yJghc+/Chk4nVu96Z9233M4E1rIk3lEwsG1/zJMOgMi59X6JKaeViEJ7IzgQSxo3aLw5w1FVTFfuhzGr6JOfRddIgTEycfPC1Mb4iAJypYXp66QCA/q8DU6Om84LT2DJBdVRHu/HYVO3vvpcXjVvIJkY2ooq0TozmWiSLoieT2VRr7XGWdLHeAquj3suGp9QI+NmZ3V6GHBiB1rybALGIGV9K50oGnFEWbIncgtOabwaYjm2fNVVh1HDU91C7YJOU9AFsZaolGu9ZWS+wV4km9vGXvTBfHduExSvsfFDsQunjQikAsH4clP8oAVAyLiNfMwj8jfDDMR+EDfoRMCISez2rdHajvdlN2UN5CxOUAxM1GCfwozSiiFNQZFx95p0pQgEmS4Jw4OA+HwIfBUP0RboxFZSAQUgCpk8+EJvbNPvfFpyYhO9SwJgMlDV7nP0R8LO0CAFsoJ8Avt1+Akec8Jwz6yLdAAAAAElFTkSuQmCC"};
-const buffImages=Object.fromEntries(Object.entries(buffAssets).map(([k,v])=>{let im=new Image();im.src=v;im.onload=()=>{if(typeof P!=='undefined'&&P)draw()};return [k,im]}));
-function buffIcon(b){return buffAssets[b]?`<img class="buffIcon" src="${buffAssets[b]}" alt="${b}" title="${b}">`:''}
-function setPol(p,color){p.pol=color;p.polUntil=28}
-function activePol(p){return p.pol&&t<p.polUntil?p.pol:''}
-function hasFire(p){return p.fire}
-function liveBuffs(p){let a=[];let pol=activePol(p);if(pol)a.push(pol+'偏轉');if(p.mark)a.push(p.mark);if(p.fire)a.push('天火刻印');return a}
-function liveIcons(p){return liveBuffs(p).map(buffIcon).join('')}
-function fireIcon(p){return hasFire(p)?buffIcon('天火刻印'):''}
-let hudKey=null;
-function updateSelfHud(){
- let p=P[me()], buffs=liveBuffs(p),key=JSON.stringify([roles[me()],buffs,t<3]);
- if(key===hudKey)return;
- hudKey=key;
- $('hudRole').textContent='自身 Buff · '+roles[me()];
- $('selfHud').innerHTML=buffs.length?buffs.map(buffIcon).join(''):'<span class="self-hud-empty">'+(t<3?'等待點名':'無生效 Buff')+'</span>';
-}
-function ui(){updateSelfHud();$('clock').textContent=t.toFixed(1)+'s';$('progress').value=t;$('phase').textContent=run?(names[idx]||'結束'):t?'機制結束':'準備';let m=P[me()];$('buff').innerHTML=t<3?'尚未點名':(liveIcons(m)||'無生效 Buff')+'<div style="font-size:12px;color:#a6b3c6;margin-top:5px">初始身分：'+m.b+'</div>';$('score').textContent=`成功 ${ok}／失敗 ${bad}`;$('party').innerHTML=P.map((p,i)=>`<div>${roles[i]} ${i===me()?(auto()?'（觀察角色）':'（你）'):''}　${t>=3&&(i===me()||showPartyBuff())?liveIcons(p):''}</div>`).join('');$('log').innerHTML=logs.map(x=>`<div class="${x.v===true?'ok':x.v===false?'bad':''}">${x.t.toFixed(1)}s ${x.v===true?'✓':x.v===false?'×':''} ${x.n}</div>`).join('');$('hint').textContent=auto()?(run?'自動模式：八名角色由系統控制，觀察機制與跑位。':'自動模式：按開始觀看完整跑位。'):$('mode').value==='real'?'自行辨識機制':!run?'開始練習或重試同組':t<8?(q.inside?'月環':'鋼鐵')+'／'+(q.pair?'兩人分攤':'八人分散'):t<14.5?'面向 BOSS：白左黑右':t<21?'依球體連線順序進出':'放塔、天火隨機尋找遠離黑白塔的空曠位置、反色踩塔'}
-function loop(now){let dt=Math.min(.05,(now-last)/1000||0)*+$('speed').value;last=now;if(!run&&t===0&&!auto()){let p=P[me()],x=+(keys.has('d')||keys.has('ArrowRight'))-+(keys.has('a')||keys.has('ArrowLeft')),y=+(keys.has('s')||keys.has('ArrowDown'))-+(keys.has('w')||keys.has('ArrowUp'));if(x||y){dest=null;let l=Math.hypot(x,y);p.p=[clamp(p.p[0]+x/l*125*dt),clamp(p.p[1]+y/l*125*dt)];draw()}else if(dest){let l=dist(p.p,dest),f=Math.min(1,125*dt/(l||1));p.p=[clamp(p.p[0]+(dest[0]-p.p[0])*f),clamp(p.p[1]+(dest[1]-p.p[1])*f)];draw()}}if(run&&!paused){let next=t+dt;while(idx<times.length&&times[idx]<=next){t=times[idx];event(idx++);}t=Math.min(next,28);planFire();P.forEach(p=>{if(p.pol&&t>=p.polUntil){p.pol='';p.polUntil=0}});P.forEach((p,i)=>{let d;if(i===me()&&!auto()){let x=+(keys.has('d')||keys.has('ArrowRight'))-+(keys.has('a')||keys.has('ArrowLeft')),y=+(keys.has('s')||keys.has('ArrowDown'))-+(keys.has('w')||keys.has('ArrowUp'));if(x||y){dest=null;let l=Math.hypot(x,y);d=[p.p[0]+x/l*125*dt,p.p[1]+y/l*125*dt]}else d=dest}else d=target(i);if(d){let l=dist(p.p,d),f=Math.min(1,(i===me()&&!auto()?125:165)*dt/(l||1));p.p=[clamp(p.p[0]+(d[0]-p.p[0])*f),clamp(p.p[1]+(d[1]-p.p[1])*f)]}});ui();draw()}requestAnimationFrame(loop)}
-function toggle(){if(run){paused=!paused;$('pause').textContent=paused?'繼續':'暫停'}}
-$('start').onclick=()=>start(false);$('retry').onclick=()=>start(true);$('pause').onclick=toggle;$('role').onchange=()=>reset(true);$('mode').onchange=()=>{dest=null;keys.clear();ui();draw()};$('showAOE').onchange=$('showPartyBuff').onchange=()=>{ui();draw()};window.addEventListener('keydown',e=>{if(e.target.matches('input[type=text],textarea,[contenteditable=true]'))return;let k=e.key.length===1?e.key.toLowerCase():e.key;if(['w','a','s','d','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','r'].includes(k)){e.preventDefault();if(k===' '&&!e.repeat)toggle();else if(k==='r'&&!e.repeat)start(true);else {keys.add(k);if(e.target!==c)c.focus({preventScroll:true})}}},true);window.addEventListener('keyup',e=>keys.delete(e.key.length===1?e.key.toLowerCase():e.key));window.addEventListener('blur',()=>keys.clear());document.querySelectorAll('[data-key]').forEach(b=>{b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete(b.dataset.key)});function click(e){if(auto())return;let r=c.getBoundingClientRect();dest=[(e.clientX-r.left)*640/r.width,(e.clientY-r.top)*640/r.height]}c.onpointerdown=e=>{c.focus({preventScroll:true});c.setPointerCapture(e.pointerId);click(e)};c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))click(e)};reset(false);requestAnimationFrame(loop);
-</script></html>
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#131923">
+<title>超鏈理論Ⅰ · V0.3.0</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="shell">
+<header class="header">
+<div><div class="eyebrow">P12S / ATHENA · 戰鬥練習器</div><h1>超鏈理論Ⅰ</h1></div>
+<span class="version">V0.3.0</span>
+</header>
+<section class="timeline panel" aria-label="機制進度">
+<div class="timeline-top"><div><span class="eyebrow">機制進度</span><strong id="phase">準備</strong></div><span id="clock">0.0s</span></div>
+<progress id="progress" max="28" value="0" aria-label="總進度"></progress>
+<div class="stages" id="stages">
+<div data-stage="0"><span class="stage-track"></span><span>第一組超鏈</span></div>
+<div data-stage="1"><span class="stage-track"></span><span>第二組超鏈</span></div>
+<div data-stage="2"><span class="stage-track"></span><span>第三組超鏈</span></div>
+<div data-stage="3"><span class="stage-track"></span><span>黑白塔／天火</span></div>
+</div>
+<div id="hint" class="hint"></div>
+</section>
+<div class="layout">
+<section class="battle" aria-label="戰鬥場地">
+<div class="arena-wrap"><div class="self-hud"><span class="self-hud-label" id="hudRole">自身 Buff</span><div id="selfHud" class="self-hud-icons" aria-label="自身生效中的 Buff"></div></div><canvas id="arena" tabindex="0" aria-label="練習場地，使用方向鍵移動" width="640" height="640"></canvas></div>
+<div class="legend"><span><i class="steel"></i>鋼鐵</span><span><i class="donut"></i>月環</span><span><i class="pair">✦</i>二人分攤</span><span><i class="spread">✴</i>八方分散</span><span><i class="player"></i>自身</span></div>
+<div class="actions">
+<button class="primary" id="start" type="button"><span aria-hidden="true">▶</span> 開始練習</button>
+<button id="pause" type="button">暫停</button>
+<button id="retry" type="button" title="保留原題（R）">重試同組</button>
+</div>
+<div class="pad"><span></span><button data-key="ArrowUp">↑</button><span></span><button data-key="ArrowLeft">←</button><button data-key="ArrowDown">↓</button><button data-key="ArrowRight">→</button></div>
+<div class="key-guide"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 <span>·</span> <kbd>Space</kbd> 暫停 <span>·</span> <kbd>R</kbd> 重試</div>
+</section>
+<aside class="sidebar">
+<section class="panel settings"><h2>練習設定</h2>
+<div class="setting"><label for="mode">模式</label><select id="mode"><option value="practice">練習模式</option><option value="real">實戰模式</option><option value="auto">自動模式</option></select></div>
+<div class="setting"><label for="role">職能</label><select id="role"></select></div>
+<div class="setting"><label for="speed">速度</label><select id="speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></div>
+<div class="subheading">輔助顯示</div>
+<label class="check"><input id="showAOE" type="checkbox" checked>顯示攻擊範圍</label>
+<label class="check"><input id="showPartyBuff" type="checkbox">顯示其他人 Buff</label>
+<label class="check"><input id="sound" type="checkbox" checked>方向音效</label>
+</section>
+<section class="panel status"><div class="section-head"><h2>個人狀態</h2><span class="tag" id="currentRole">H2</span></div><div id="buff"></div><div id="score"></div></section>
+<section class="panel party-panel"><div class="section-head"><h2>小隊成員</h2><span class="muted">8 人</span></div><div id="party"></div></section>
+<section class="panel log-panel"><div class="section-head"><h2>機制紀錄</h2><select id="logFilter" aria-label="紀錄篩選"><option value="all">全部</option><option value="ok">成功</option><option value="bad">失敗</option></select></div><div id="log"></div></section>
+</aside>
+</div>
+<footer>試玩版本 · 天火半徑為場地邊長 15%（96px） · 塔半徑 24px · 時間軸與部分機制參數尚未精確校準。</footer>
+</main>
+<script src="js/config.js"></script><script src="js/state.js"></script><script src="js/mechanics.js"></script><script src="js/npc.js"></script><script src="js/arena.js"></script><script src="js/buffs.js"></script><script src="js/ui.js"></script><script src="js/movement.js"></script><script src="js/main.js"></script>
+</body></html>
